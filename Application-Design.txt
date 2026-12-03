@@ -1,0 +1,451 @@
+Below is a complete functional + technical design for a generic Apartment Management Web & Mobile Application, suitable for small to large apartment associations, with local (WhatsApp/Telegram-based) or cloud deployment options.
+
+I’ll structure this like a real product design / DPR-level architecture, so it’s implementation-ready.
+
+1. Vision & Objectives
+
+Goal:
+Provide a transparent, auditable, and easy-to-use apartment management system that:
+
+Works online (cloud) or offline/local-first
+
+Supports association governance
+
+Ensures financial transparency
+
+Minimizes dependency on paid SaaS tools
+
+Integrates with WhatsApp / Telegram for notifications & usage
+
+2. User Roles & Permissions
+2.1 Roles
+Role	Capabilities
+Super Admin (Deployer)	Initial setup, system config, assign admins
+Admin (Association Member)	Financial management, reports, approvals
+Owner	View expenses, reports, add tenants
+Tenant	View monthly charges, payment history
+Auditor (Optional)	Read-only financial access
+
+2.2 Role-Based Access Control (RBAC)
+Feature				Admin	Owner	Tenant
+Add Owners				✅	❌		❌
+Add Tenants				✅	✅		❌
+Define Charges			✅	❌		❌
+View Expenses			✅	✅		❌
+View Reports			✅	✅		❌
+View Monthly Bill		✅	✅		✅
+Bank Transactions		✅	❌		❌
+
+3. Core Functional Modules
+3.1 Apartment & Unit Management
+
+Entities
+
+Apartment Complex
+
+Block / Tower
+
+Flat / Unit
+
+Parking Slots
+
+Common Area Assets
+
+Features
+
+Unit ownership mapping
+
+Multiple owners per flat (joint ownership)
+
+Tenant association per flat
+
+Occupancy history
+
+3.2 Contact Management
+Owners
+Name, phone, email
+Flat(s) owned
+Bank UPI for payments (optional)
+Voting rights flag
+
+Tenants
+Name, phone, email
+Flat assigned
+Lease start/end
+Tenant type (family / bachelor / commercial)
+
+Rules
+Only Admin / Owner can add tenants
+Tenants cannot modify owner data
+
+3.3 Maintenance Charges Engine
+Charge Types
+Fixed Charges
+Monthly maintenance
+Security
+Lift AMC
+Housekeeping
+
+Variable Charges
+Water (per unit / per flat)
+Power (DG / common electricity)
+Sinking fund
+Penalties
+Interest on late payment
+
+Charge Calculation Logic
+Final Monthly Bill =
+Fixed Charges
++ Variable Charges (usage-based or pro-rata)
++ Penalties
+- Adjustments
+
+Supported Models
+Per flat
+Per sqft
+Per occupant
+Meter-based (future extension)
+
+3.4 Salary & Expense Management
+Expense Categories
+Salaries (watchman, cleaner, manager)
+Utilities
+Repairs & AMC
+Legal / Audit fees
+Festival / Event expenses
+
+Salary Module
+Fixed salary
+Variable overtime
+Advance & deductions
+Monthly payslips (PDF)
+
+3.5 Bank & Financial Management
+Bank Accounts
+Association savings account
+FD / RD accounts
+
+Transactions
+Deposits
+Withdrawals
+Interest postings
+Cheque / UPI tracking
+
+Reconciliation
+Manual entry
+Bank statement upload (CSV)
+Auto-tagging (optional future AI)
+
+3.6 Reports & Transparency
+Mandatory Reports
+Monthly Income vs Expense
+Yearly Financial Statement
+Owner-wise dues
+Flat-wise maintenance history
+Bank balance summary
+
+Formats
+On-screen dashboard
+PDF
+Excel
+
+Visibility Rules
+Owners: full expense + yearly reports
+Tenants: monthly bill + payment history only
+
+4. Deployment Models (KEY DIFFERENTIATOR)
+4.1 Local-First (WhatsApp / Telegram Based)
+Architecture
+Mobile App / Web UI
+↓
+Local Server (Laptop / Mini PC / NAS)
+↓
+SQLite / PostgreSQL
+↓
+WhatsApp / Telegram Bot
+
+Use Case
+Small apartments (10–50 flats)
+No recurring cloud cost
+Works in LAN
+
+Features
+Notifications via WhatsApp/Telegram bot
+PDF bills shared to group or individual
+Local backups
+
+4.2 Cloud Deployment
+Architecture
+Mobile App (Flutter)
+Web App (React)
+↓
+API Gateway
+↓
+Microservices
+↓
+Cloud DB (Postgres)
+↓
+Object Storage (Bills, Reports)
+
+Cloud Options
+AWS / Azure / GCP
+DigitalOcean (cost-effective)
+India-hosted (compliance-friendly)
+
+4.3 Hybrid Mode
+Local primary
+Periodic cloud sync
+Disaster recovery
+
+5. Technology Stack (Recommended)
+Frontend
+Mobile: Flutter
+Web: React + TypeScript
+Admin Dashboard: React + Ant Design
+
+Backend
+API: Node.js (NestJS) or Python (FastAPI)
+Auth: JWT + Role-based claims
+Reports: PDFKit / ReportLab
+
+Database
+PostgreSQL (cloud)
+SQLite (local mode)
+
+Messaging
+WhatsApp Cloud API
+Telegram Bot API
+
+6. Security & Compliance
+
+Role-based authorization
+Audit logs for every financial change
+Immutable transaction records
+Encrypted backups
+Optional 2FA for admins
+
+7. Admin Governance Workflow
+Deployer becomes Super Admin
+Association meeting resolution
+Admin roles assigned
+Annual audit access enabled
+Admin handover supported
+
+8. Sample Database Design (High-Level)
+users
+roles
+user_roles
+apartments
+blocks
+flats
+owners
+tenants
+charges
+monthly_bills
+payments
+expenses
+salaries
+bank_accounts
+bank_transactions
+audit_logs
+
+9. Future Enhancements (Roadmap)
+Meter reading via mobile camera
+OCR for bills
+UPI auto-reconciliation
+Voting & AGM management
+Visitor & security module
+AI-based anomaly detection
+
+10. Ideal Use Cases
+
+Standalone apartment associations
+Gated communities
+Builder handover phase
+Retrofitting manual accounting systems
+
+
+
+If water meters installed for individuals, then additional table to be created with the individual meters previous reading and next reading, water supply (based on tankers and per tank charges + municipal water supply charges or both). Any difference in supply and consumption, same will be distributed across all flats on pro-rata basis along with common area water usage
+
+New tables (DB design)
+Water supply tracking (tankers + municipal)
+Individual meter readings
+Consumption vs supply reconciliation
+Pro-rata distribution logic
+Monthly billing integration
+Edge cases & auditability
+
+1. New Water Management Module (Overview)
+Objectives
+Track individual flat consumption
+Track total water supply
+Account for common area usage
+Distribute loss / excess / unmetered usage fairly
+Maintain full transparency
+
+2. Database Tables (NEW)
+2.1 Water Meters (Per Flat)
+water_meters (
+    meter_id UUID PK,
+    flat_id UUID FK,
+    meter_number VARCHAR,
+    installation_date DATE,
+    is_active BOOLEAN DEFAULT TRUE
+);
+One active meter per flat (future-ready for meter replacement).
+
+2.2 Monthly Meter Readings
+water_meter_readings (
+    reading_id UUID PK,
+    meter_id UUID FK,
+    month YEAR_MONTH,
+    previous_reading DECIMAL(10,2),
+    current_reading DECIMAL(10,2),
+    consumption_kl DECIMAL(10,2),
+    reading_date DATE,
+    entered_by UUID,
+    verified BOOLEAN DEFAULT FALSE
+);
+
+Consumption Formula
+consumption_kl = current_reading - previous_reading
+
+2.3 Water Supply Sources (Master)
+water_supply_sources (
+    source_id UUID PK,
+    source_type ENUM('TANKER', 'MUNICIPAL'),
+    description VARCHAR
+);
+
+2.4 Monthly Water Supply Entries
+water_supply_entries (
+    supply_id UUID PK,
+    source_id UUID FK,
+    month YEAR_MONTH,
+    quantity_kl DECIMAL(10,2),
+    rate_per_kl DECIMAL(10,2),
+    total_cost DECIMAL(12,2),
+    invoice_reference VARCHAR,
+    entry_date DATE
+);
+
+✔ Supports:
+Tankers (per tanker / KL rate)
+Municipal bills (flat or slab-based)
+
+2.5 Common Area Water Usage (Optional Meter or Estimate)
+common_water_usage (
+    usage_id UUID PK,
+    month YEAR_MONTH,
+    consumption_kl DECIMAL(10,2),
+    estimation_method ENUM('METER', 'ESTIMATED'),
+    remarks TEXT
+);
+
+3. Monthly Water Accounting Logic
+Step 1: Total Supply
+Total Water Supplied =
+Σ (All tanker supplies)
++ Σ (Municipal water supply)
+
+Step 2: Total Consumption
+Individual Consumption = Σ (All flat meters)
+Common Area Consumption
+
+Step 3: Difference Calculation
+Water Difference =
+Total Supply − (Individual Consumption + Common Area Consumption)
+
+Difference could be:
+Leakages
+Tank overflow
+Unmetered usage
+Measurement error
+
+4. Pro-Rata Distribution of Difference
+Pro-Rata Basis (Configurable)
+Basis	Description
+Consumption-based	Based on flat water usage
+Flat-based	Equal share per flat
+Sqft-based	Based on flat area
+
+Recommended Default: Consumption-based (fairest)
+
+Formula (Consumption-Based)
+Flat Share % = Flat Consumption / Total Individual Consumption
+
+Flat Difference Share = Flat Share % × Water Difference
+
+5. Final Billable Water Consumption Per Flat
+Final Flat Consumption = Metered Consumption + Difference Share
+
+6. Water Cost Allocation
+Step 1: Cost per KL
+Effective Cost per KL =
+Total Water Cost / Total Water Supplied
+
+Step 2: Flat Water Charge
+Flat Water Charge = Final Flat Consumption × Effective Cost per KL
+
+7. Monthly Billing Integration
+Monthly Bill Table (Extension)
+
+monthly_bill_components (
+    component_id UUID PK,
+    bill_id UUID FK,
+    component_type ENUM('WATER'),
+    quantity DECIMAL(10,2),
+    rate DECIMAL(10,2),
+    amount DECIMAL(12,2),
+    details JSONB
+);
+
+Details JSON Example
+{
+  "metered": 12.5,
+  "difference_share": 1.2,
+  "final_consumption": 13.7,
+  "cost_per_kl": 45.00
+}
+
+8. Visibility Rules
+Role	Water Data Access
+Admin	Full supply + consumption
+Owner	Flat + summary
+Tenant	Flat-only
+Auditor	Read-only all
+
+9. Audit & Controls
+
+Meter readings locked after approval
+Supply entries require invoice reference
+Automatic alerts if:
+	Difference > configurable threshold (e.g., 10%)
+	Negative consumption
+Historical meter changes tracked
+
+10. Real-World Edge Cases Handled
+
+✔ Meter not reported → average of last 3 months
+✔ Vacant flat → zero or minimum charge
+✔ Mixed supply (tanker + municipal)
+✔ Leak detection support
+✔ Partial-month occupancy
+
+11. Sample Monthly Workflow (Admin)
+Enter tanker & municipal supplies
+Enter common area usage
+Enter individual meter readings
+System calculates difference
+Admin reviews & approves
+Bills generated automatically
+Bills sent via WhatsApp/Telegram
+
+12. Why This Design Works
+
+Transparent
+Legally defensible
+Scales from 10 to 500+ flats
+Matches real apartment association practices
+
